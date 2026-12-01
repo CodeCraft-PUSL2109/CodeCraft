@@ -1,0 +1,56 @@
+name: CI
+
+# Builds every service folder (each has its own pom.xml) and runs its unit tests, on every pull request and on
+# every push to main. The ruleset of main requires the "Build and test" check to pass before merging.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Until the first service folder exists there is nothing to build, and the check simply passes.
+      - name: Set up JDK 21
+        if: hashFiles('*/pom.xml') != ''
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test every service
+        if: hashFiles('*/pom.xml') != ''
+        run: |
+          failed=()
+          for pom in */pom.xml; do
+            service="$(dirname "$pom")"
+            echo "::group::$service"
+            if mvn -B -ntp -f "$pom" verify; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error title=$service::The build or a unit test failed in $service. Open the $service group above."
+              failed+=("$service")
+            fi
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "Failed: ${failed[*]}"
+            exit 1
+          fi
+
+      - name: Nothing to build yet
+        if: hashFiles('*/pom.xml') == ''
+        run: echo "No service folder with a pom.xml yet, so there is nothing to build."

@@ -1,0 +1,19 @@
+# build output
+target/
+out/
+build/
+
+# H2 database files and logs when a service runs on your PC
+data/
+logs/
+*.log
+
+# secrets: copy .env.example to .env, never commit .env
+.env
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

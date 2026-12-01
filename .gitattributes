@@ -1,0 +1,9 @@
+# Normalise line endings, and keep Linux line endings in files that run inside Linux containers or on GitHub Actions,
+# even when Git runs on Windows.
+* text=auto
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
