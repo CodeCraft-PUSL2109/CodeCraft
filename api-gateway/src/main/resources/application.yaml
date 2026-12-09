@@ -1,6 +1,50 @@
 spring:
   application:
     name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: lesson-service
+              uri: lb://lesson-service
+              predicates:
+                - Path=/api/lessons/**
+              filters:
+                - StripPrefix=1
+            - id: grading-service
+              uri: lb://grading-service
+              predicates:
+                - Path=/api/submissions/**
+              filters:
+                - StripPrefix=1
+            - id: ide-service
+              uri: lb://ide-service
+              predicates:
+                - Path=/api/ide/**
+              filters:
+                - StripPrefix=1
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/api/auth/**,/api/users/**
+              filters:
+                - StripPrefix=1
+            - id: leaderboard-service
+              uri: lb://leaderboard-service
+              predicates:
+                - Path=/api/leaderboard/**
+              filters:
+                - StripPrefix=1
+            - id: ai-tutor-service
+              uri: lb://ai-tutor-service
+              predicates:
+                - Path=/api/hints/**
+              filters:
+                - StripPrefix=1
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 90s
 
 server:
   port: 8080
