@@ -1,0 +1,77 @@
+{
+  "info": {
+    "name": "CodeCraft - Leaderboard Snapshots",
+    "description": "API requests for creating, viewing, listing and deleting leaderboard snapshots.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "snapshotId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get All Snapshots",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/leaderboard/snapshots"
+      }
+    },
+    {
+      "name": "Create Snapshot",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "1"
+          },
+          {
+            "key": "X-User-Role",
+            "value": "TUTOR"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"label\": \"December Snapshot\",\n    \"sort\": \"score\"\n}"
+        },
+        "url": "{{baseUrl}}/leaderboard/snapshots"
+      }
+    },
+    {
+      "name": "Get Snapshot By ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/leaderboard/snapshots/{{snapshotId}}"
+      }
+    },
+    {
+      "name": "Delete Snapshot",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "1"
+          },
+          {
+            "key": "X-User-Role",
+            "value": "TUTOR"
+          }
+        ],
+        "url": "{{baseUrl}}/leaderboard/snapshots/{{snapshotId}}"
+      }
+    }
+  ]
+}
