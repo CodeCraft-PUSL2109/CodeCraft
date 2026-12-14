@@ -1,0 +1,40 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: ide-service
+
+ide:
+  runner: ${RUNNER_MODE:local}
+  max-concurrent-runs: ${IDE_MAX_CONCURRENT_RUNS:2}
+  queue-timeout-seconds: 20
+  local:
+    time-limit-seconds: ${IDE_TIME_LIMIT_SECONDS:5}
+    compile-timeout-seconds: 30
+    memory-mb: 128
+    max-output-chars: 64000
+    java-release: ${IDE_JAVA_RELEASE:13}
+  judge0:
+    url: ${JUDGE0_URL:https://judge0-ce.p.rapidapi.com}
+    api-key: ${JUDGE0_API_KEY:}
+    rapid-api-host: ${JUDGE0_RAPIDAPI_HOST:judge0-ce.p.rapidapi.com}
+    language-id: ${JUDGE0_LANGUAGE_ID:62}
+    time-limit-seconds: 5
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    initial-instance-info-replication-interval-seconds: 5
+    registry-fetch-interval-seconds: 5
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
