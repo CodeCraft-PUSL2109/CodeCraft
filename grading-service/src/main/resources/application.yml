@@ -4,7 +4,6 @@ server:
 spring:
   application:
     name: grading-service
-
   datasource:
     url: jdbc:h2:file:${DB_DIR:./data}/grading_db
     username: sa

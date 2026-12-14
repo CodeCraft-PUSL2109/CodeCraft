@@ -24,6 +24,7 @@ public class RestClientConfig {
     public RestClient.Builder loadBalancedRestClientBuilder() {
         return RestClient.builder().requestFactory(requestFactory(Duration.ofSeconds(10)));
     }
+
     public static JdkClientHttpRequestFactory requestFactory(Duration readTimeout) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
