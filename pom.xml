@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Spring Boot's parent gives every module the right Java settings and managed library versions. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.codecraft</groupId>
+    <artifactId>codecraft-mvp</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>codecraft-mvp</name>
+    <description>CodeCraft Release 1 (core MVP): Java tutoring and automated grading as Spring Boot microservices</description>
+
+    <!-- Every folder below is its own Spring Boot application. -->
+    <modules>
+        <module>discovery-server</module>
+        <module>api-gateway</module>
+        <module>lesson-service</module>
+        <module>grading-service</module>
+        <module>ide-service</module>
+    </modules>
+
+    <properties>
+        <!-- The code is Java 17. It runs on JDK 17 or newer. -->
+        <java.version>17</java.version>
+        <!-- Spring Cloud 2025.1.x ("Oakwood") works with Spring Boot 4.0.x and 4.1.x. -->
+        <spring-cloud.version>2025.1.4</spring-cloud.version>
+        <!-- springdoc 3.x is the Swagger/OpenAPI library for Spring Boot 4. -->
+        <springdoc.version>3.1.0</springdoc.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <!-- Every module builds target/<module-name>.jar, e.g. target/lesson-service.jar. -->
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <!-- Sets the property org.mockito:mockito-core:jar to the path of the Mockito jar. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Load Mockito as a Java agent. Newer JDKs refuse (or warn about) agents that attach themselves
+                 at runtime, which makes every test that uses mock() fail with "Could not initialize plugin MockMaker". -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

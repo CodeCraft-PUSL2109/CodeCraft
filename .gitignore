@@ -1,14 +1,13 @@
 # build output
 target/
 out/
-build/
 
-# H2 database files and logs when a service runs on your PC
+# H2 databases and logs
 data/
 logs/
 *.log
 
-# secrets: copy .env.example to .env, never commit .env
+# secrets: never commit a .env file
 .env
 
 # IDE and OS files
