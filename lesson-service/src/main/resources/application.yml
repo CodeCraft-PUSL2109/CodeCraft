@@ -5,24 +5,30 @@ spring:
   application:
     name: lesson-service
   datasource:
-    url: jdbc:h2:file:./data/lesson_db
+    url: jdbc:h2:file:${DB_DIR:./data}/lesson_db
     username: sa
-    password:
-    driver-class-name: org.h2.Driver
+    password: ""
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
+
+lesson:
+  tutor-key: ${TUTOR_KEY:tutor123}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    initial-instance-info-replication-interval-seconds: 5
+    registry-fetch-interval-seconds: 5
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
 
 management:
   endpoints:
     web:
       exposure:
         include: health
-
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
-  instance:
-    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}

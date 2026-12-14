@@ -1,26 +1,34 @@
 package com.codecraft.lesson.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "structure_rules")
-public class StructureRule {
+public class StructureRule extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "lesson_id", nullable = false)
+    private Lesson lesson;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private RuleKind kind;
 
-    @Column(length = 200, nullable = false)
+    @Column(nullable = false, length = 200)
     private String pattern;
 
-    @Column(length = 200, nullable = false)
+    @Column(nullable = false, length = 200)
     private String message;
 
-    public StructureRule() {}
+    protected StructureRule() {
+    }
 
     public StructureRule(RuleKind kind, String pattern, String message) {
         this.kind = kind;
@@ -28,11 +36,19 @@ public class StructureRule {
         this.message = message;
     }
 
-    public Long getId() { return id; }
-    public RuleKind getKind() { return kind; }
-    public void setKind(RuleKind kind) { this.kind = kind; }
-    public String getPattern() { return pattern; }
-    public void setPattern(String pattern) { this.pattern = pattern; }
-    public String getMessage() { return message; }
-    public void setMessage(String message) { this.message = message; }
+    void attachTo(Lesson lesson) {
+        this.lesson = lesson;
+    }
+
+    public RuleKind getKind() {
+        return kind;
+    }
+
+    public String getPattern() {
+        return pattern;
+    }
+
+    public String getMessage() {
+        return message;
+    }
 }

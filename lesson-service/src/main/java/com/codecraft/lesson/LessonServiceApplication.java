@@ -2,12 +2,13 @@ package com.codecraft.lesson;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class LessonServiceApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(LessonServiceApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(LessonServiceApplication.class, args);
+    }
 }
