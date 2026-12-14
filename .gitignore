@@ -1,16 +1,12 @@
-# build output
 target/
 out/
 
-# H2 databases and logs
 data/
 logs/
 *.log
 
-# secrets: never commit a .env file
 .env
 
-# IDE and OS files
 .idea/
 *.iml
 .vscode/

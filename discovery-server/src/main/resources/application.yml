@@ -7,17 +7,13 @@ spring:
 
 eureka:
   instance:
-    # "localhost" when you run it on your own PC (the setting is there so it can be changed).
     hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
   client:
-    # This IS the registry, so it does not register with itself or download the list from itself.
     register-with-eureka: false
     fetch-registry: false
     service-url:
       defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
   server:
-    # Development settings so a stopped service disappears in seconds instead of minutes.
-    # Production keeps self-preservation on (the red banner on the dashboard warns that it is off).
     enable-self-preservation: false
     eviction-interval-timer-in-ms: 5000
     response-cache-update-interval-ms: 3000
