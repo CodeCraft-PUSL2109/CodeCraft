@@ -1,25 +1,31 @@
 package com.codecraft.lesson.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "test_cases")
-public class TestCase {
+public class TestCase extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "lesson_id", nullable = false)
+    private Lesson lesson;
 
-    @Column(length = 10000, nullable = false)
+    @Column(name = "input_text", nullable = false, length = 10000)
     private String input;
 
-    @Column(length = 10000, nullable = false)
+    @Column(name = "expected_output", nullable = false, length = 10000)
     private String expectedOutput;
 
     @Column(nullable = false)
     private boolean hidden;
 
-    public TestCase() {}
+    protected TestCase() {
+    }
 
     public TestCase(String input, String expectedOutput, boolean hidden) {
         this.input = input == null ? "" : input;
@@ -27,11 +33,19 @@ public class TestCase {
         this.hidden = hidden;
     }
 
-    public Long getId() { return id; }
-    public String getInput() { return input; }
-    public void setInput(String input) { this.input = input == null ? "" : input; }
-    public String getExpectedOutput() { return expectedOutput; }
-    public void setExpectedOutput(String expectedOutput) { this.expectedOutput = expectedOutput; }
-    public boolean isHidden() { return hidden; }
-    public void setHidden(boolean hidden) { this.hidden = hidden; }
+    void attachTo(Lesson lesson) {
+        this.lesson = lesson;
+    }
+
+    public String getInput() {
+        return input;
+    }
+
+    public String getExpectedOutput() {
+        return expectedOutput;
+    }
+
+    public boolean isHidden() {
+        return hidden;
+    }
 }

@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @ConfigurationPropertiesScan
 public class GradingServiceApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(GradingServiceApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(GradingServiceApplication.class, args);
+    }
 }

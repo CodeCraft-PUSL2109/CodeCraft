@@ -42,7 +42,6 @@ public class Grader {
         for (GradingStrategy strategy : chosen) {
             checks.addAll(strategy.evaluate(context));
         }
-        // Tests first, then structure rules, whatever order Spring found the strategies in (the sort is stable).
         checks.sort(Comparator.comparing(CheckResult::kind));
 
         int passed = (int) checks.stream().filter(CheckResult::passed).count();

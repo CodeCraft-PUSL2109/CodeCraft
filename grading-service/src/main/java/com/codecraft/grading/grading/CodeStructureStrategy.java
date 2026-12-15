@@ -50,7 +50,6 @@ public class CodeStructureStrategy implements GradingStrategy {
                     .matcher(new TimeLimitedCharSequence(code, RULE_TIME_LIMIT))
                     .find();
         } catch (PatternSyntaxException | TimeLimitedCharSequence.TimeLimitReached e) {
-            // The rule is broken, not the student's code: do not fail the student for it.
             return CheckResult.structure(label, true, "This rule could not be checked, so it was skipped.");
         }
         if (rule.kind() == RuleKind.FORBIDDEN) {

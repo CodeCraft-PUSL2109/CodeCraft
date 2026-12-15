@@ -18,6 +18,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.util.List;
+
 @Component
 public class RestIdeClient implements IdeClient {
 
@@ -50,7 +51,8 @@ public class RestIdeClient implements IdeClient {
             throw new ServiceUnavailableException("The IDE service is not available right now. Please try again.");
         }
     }
-private static String messageFrom(RestClientResponseException e, String fallback) {
+
+    private static String messageFrom(RestClientResponseException e, String fallback) {
         try {
             RemoteError body = e.getResponseBodyAs(RemoteError.class);
             if (body != null && body.message() != null && !body.message().isBlank()) {
@@ -61,4 +63,3 @@ private static String messageFrom(RestClientResponseException e, String fallback
         return fallback;
     }
 }
-
