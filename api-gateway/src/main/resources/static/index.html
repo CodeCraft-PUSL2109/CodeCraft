@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeCraft: Java lessons</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>Java lessons</h1>
+      <p class="muted">Read the theory, write the code in your browser, and get instant feedback. Nothing to install.</p>
+    </div>
+    <span class="muted small" id="count" aria-live="polite"></span>
+  </div>
+
+  <div class="card" style="margin-bottom: 18px">
+    <div class="row">
+      <div>
+        <label for="q">Search</label>
+        <input type="search" id="q" placeholder="Title, topic or theory">
+      </div>
+      <div>
+        <label for="topic">Topic</label>
+        <select id="topic"><option value="">All topics</option></select>
+      </div>
+      <div>
+        <label for="difficulty">Difficulty</label>
+        <select id="difficulty">
+          <option value="">All levels</option>
+          <option value="BEGINNER">Beginner</option>
+          <option value="INTERMEDIATE">Intermediate</option>
+          <option value="ADVANCED">Advanced</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="error" class="alert bad" role="alert" hidden></div>
+  <div id="list" class="grid" aria-live="polite"></div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+  (function () {
+    'use strict';
+    var listEl = document.getElementById('list');
+    var countEl = document.getElementById('count');
+    var errorEl = document.getElementById('error');
+    var progress = {};
+
+    renderNav('index.html', function () {
+      loadProgress().then(load);
+    });
+
+    async function loadTopics() {
+      try {
+        var topics = await api('/lessons/topics');
+        var select = document.getElementById('topic');
+        topics.forEach(function (topic) {
+          var option = document.createElement('option');
+          option.value = topic;
+          option.textContent = topic;
+          select.appendChild(option);
+        });
+      } catch (error) {
+      }
+    }
+
+    async function loadProgress() {
+      progress = {};
+      var studentId = getStudentId();
+      if (!studentId) {
+        return;
+      }
+      try {
+        var history = await api('/submissions?studentId=' + encodeURIComponent(studentId));
+        history.forEach(function (item) {
+          if (item.verdict === 'PASSED') {
+            progress[item.lessonId] = 'PASSED';
+          } else if (!progress[item.lessonId]) {
+            progress[item.lessonId] = 'TRIED';
+          }
+        });
+      } catch (error) {
+      }
+    }
+
+    async function load() {
+      var params = new URLSearchParams();
+      var q = document.getElementById('q').value.trim();
+      var topic = document.getElementById('topic').value;
+      var difficulty = document.getElementById('difficulty').value;
+      if (q) { params.set('q', q); }
+      if (topic) { params.set('topic', topic); }
+      if (difficulty) { params.set('difficulty', difficulty); }
+      try {
+        var lessons = await api('/lessons' + (params.toString() ? '?' + params : ''));
+        hideEl(errorEl);
+        countEl.textContent = lessons.length + (lessons.length === 1 ? ' lesson' : ' lessons');
+        if (lessons.length === 0) {
+          listEl.innerHTML = '<p class="muted">No lessons match your filters.</p>';
+          return;
+        }
+        listEl.innerHTML = lessons.map(function (lesson) {
+          var status = progress[lesson.id];
+          var badge = status === 'PASSED' ? '<span class="badge good">Passed</span>'
+            : status === 'TRIED' ? '<span class="badge warn">Tried</span>' : '';
+          return '<a class="card lesson-card" href="lesson.html?id=' + encodeURIComponent(lesson.id) + '">' +
+            '<div class="btn-row"><span class="badge info">' + esc(lesson.topic) + '</span>' +
+            difficultyBadge(lesson.difficulty) + badge + '</div>' +
+            '<h2>' + esc(lesson.title) + '</h2>' +
+            '<span class="muted small">Open lesson &rarr;</span></a>';
+        }).join('');
+      } catch (error) {
+        countEl.textContent = '';
+        listEl.innerHTML = '';
+        showError(errorEl, error);
+      }
+    }
+
+    document.getElementById('q').addEventListener('input', debounce(load, 250));
+    document.getElementById('topic').addEventListener('change', load);
+    document.getElementById('difficulty').addEventListener('change', load);
+
+    loadTopics();
+    loadProgress().then(load);
+  })();
+</script>
+</body>
+</html>

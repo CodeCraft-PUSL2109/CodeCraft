@@ -1,10 +1,19 @@
+server:
+  port: 8080
+
 spring:
   application:
     name: api-gateway
   cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
     gateway:
       server:
         webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 90s
           routes:
             - id: lesson-service
               uri: lb://lesson-service
@@ -24,34 +33,20 @@ spring:
                 - Path=/api/ide/**
               filters:
                 - StripPrefix=1
-            - id: user-service
-              uri: lb://user-service
-              predicates:
-                - Path=/api/auth/**,/api/users/**
-              filters:
-                - StripPrefix=1
-            - id: leaderboard-service
-              uri: lb://leaderboard-service
-              predicates:
-                - Path=/api/leaderboard/**
-              filters:
-                - StripPrefix=1
-            - id: ai-tutor-service
-              uri: lb://ai-tutor-service
-              predicates:
-                - Path=/api/hints/**
-              filters:
-                - StripPrefix=1
-          httpclient:
-            connect-timeout: 3000
-            response-timeout: 90s
-
-server:
-  port: 8080
 
 eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    initial-instance-info-replication-interval-seconds: 5
+    registry-fetch-interval-seconds: 5
   instance:
     hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

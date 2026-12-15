@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson: CodeCraft</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+
+<main class="container">
+  <p><a href="index.html">&larr; All lessons</a></p>
+  <div id="error" class="alert bad" role="alert" hidden></div>
+
+  <div id="page" class="two-col" hidden>
+    <section class="stack">
+      <div class="card">
+        <div class="btn-row"><span class="badge info" id="topic"></span><span id="difficulty"></span></div>
+        <h1 id="title" style="margin-top: 10px"></h1>
+        <div id="theory" class="theory"></div>
+
+        <h3>Examples</h3>
+        <ul class="examples" id="examples"></ul>
+        <p class="muted small" id="hidden-note"></p>
+
+        <div id="requirements-box" hidden>
+          <h3>Requirements</h3>
+          <ul id="requirements"></ul>
+        </div>
+        <p class="muted small" id="match-note"></p>
+      </div>
+
+      <div class="card">
+        <h2>Your submissions</h2>
+        <div id="history"><p class="muted small">Loading...</p></div>
+      </div>
+    </section>
+
+    <section class="stack">
+      <div class="card">
+        <label for="code">Your code <span class="muted small">(the class must be called Main)</span></label>
+        <textarea id="code" class="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <p class="hint">Tab indents. To leave the editor with the keyboard, press Esc and then Tab. <span id="runner"></span></p>
+
+        <div class="field">
+          <label for="stdin">Input for Run</label>
+          <textarea id="stdin" class="input-box" spellcheck="false"></textarea>
+          <p class="hint">What is typed into your program when you press Run. Submit uses the lesson's own tests instead.</p>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" id="run" type="button">Run</button>
+          <button class="btn primary" id="submit" type="button">Submit</button>
+          <button class="btn ghost" id="reset" type="button">Reset code</button>
+          <span class="muted small" id="busy" aria-live="polite"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="results-title">Result</h2>
+        <div id="results" aria-live="polite">
+          <p class="muted small">Press Run to try your code with your own input, or Submit to have it graded.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+  (function () {
+    'use strict';
+    var errorEl = document.getElementById('error');
+    var codeEl = document.getElementById('code');
+    var stdinEl = document.getElementById('stdin');
+    var resultsEl = document.getElementById('results');
+    var titleEl = document.getElementById('results-title');
+    var busyEl = document.getElementById('busy');
+    var lesson = null;
+    var leaveEditorOnTab = false;
+
+    renderNav('', function () {
+      loadHistory();
+    });
+
+    var rawId = new URLSearchParams(location.search).get('id');
+    var lessonId = /^[0-9]+$/.test(rawId || '') ? Number(rawId) : null;
+
+    async function loadLesson() {
+      if (!lessonId) {
+        showError(errorEl, new Error('No lesson was chosen. Go back to the lesson list and pick one.'));
+        return;
+      }
+      try {
+        lesson = await api('/lessons/' + lessonId);
+      } catch (error) {
+        showError(errorEl, error);
+        return;
+      }
+      document.title = lesson.title + ': CodeCraft';
+      document.getElementById('title').textContent = lesson.title;
+      document.getElementById('topic').textContent = lesson.topic;
+      document.getElementById('difficulty').innerHTML = difficultyBadge(lesson.difficulty);
+      document.getElementById('theory').innerHTML = renderTheory(lesson.theory);
+
+      document.getElementById('examples').innerHTML = lesson.examples.map(function (example) {
+        return '<li><div class="label muted small">Input</div><pre class="out small">' + (esc(example.input) || '(no input)') +
+          '</pre><div class="label muted small">Expected output</div><pre class="out small">' + esc(example.expectedOutput) + '</pre></li>';
+      }).join('');
+      document.getElementById('hidden-note').textContent = lesson.hiddenTestCount > 0
+        ? 'Submit also runs ' + lesson.hiddenTestCount + ' hidden test' + (lesson.hiddenTestCount === 1 ? '' : 's') +
+          '. Think about edge cases!'
+        : '';
+      if (lesson.requirements.length > 0) {
+        document.getElementById('requirements').innerHTML = lesson.requirements.map(function (text) {
+          return '<li>' + esc(text) + '</li>';
+        }).join('');
+        document.getElementById('requirements-box').hidden = false;
+      }
+      var matchNotes = {
+        EXACT: 'Your output must match exactly (spaces at line ends and empty lines at the end are ignored).',
+        IGNORE_CASE: 'Capital letters do not matter in this lesson.',
+        IGNORE_WHITESPACE: 'Only the words and numbers must match; spacing and line breaks do not matter.'
+      };
+      document.getElementById('match-note').textContent = matchNotes[lesson.outputMatch] || '';
+
+      codeEl.value = readDraft(lessonId) || lesson.starterCode;
+      stdinEl.value = lesson.examples.length > 0 ? lesson.examples[0].input : '';
+      document.getElementById('page').hidden = false;
+      loadRunnerInfo();
+      loadHistory();
+    }
+
+    async function loadRunnerInfo() {
+      try {
+        var info = await api('/ide/info');
+        document.getElementById('runner').textContent = 'Code runs on the ' + info.runner + ' runner (Java ' +
+          info.javaVersion + ', ' + info.timeLimitSeconds + ' s per run).';
+      } catch (error) {
+        document.getElementById('runner').textContent = 'The code runner is not reachable right now.';
+      }
+    }
+
+    async function loadHistory() {
+      var host = document.getElementById('history');
+      var studentId = getStudentId();
+      if (!studentId) {
+        host.innerHTML = '<p class="muted small">Enter your student ID at the top of the page to keep your submissions.</p>';
+        return;
+      }
+      try {
+        var items = await api('/submissions?studentId=' + encodeURIComponent(studentId) + '&lessonId=' + lessonId);
+        if (items.length === 0) {
+          host.innerHTML = '<p class="muted small">No submissions yet.</p>';
+          return;
+        }
+        host.innerHTML = '<ul class="history">' + items.map(function (item) {
+          return '<li><button type="button" data-id="' + item.id + '"><span>' + verdictBadge(item.verdict) +
+            ' <strong>' + item.score + '%</strong></span><span class="muted small">' + esc(formatTime(item.submittedAt)) +
+            '</span></button></li>';
+        }).join('') + '</ul>';
+        host.querySelectorAll('button[data-id]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            openSubmission(button.getAttribute('data-id'));
+          });
+        });
+      } catch (error) {
+        host.innerHTML = '<p class="muted small">Your history is not available right now (' + esc(error.message) + ')</p>';
+      }
+    }
+
+    async function openSubmission(id) {
+      try {
+        var result = await api('/submissions/' + encodeURIComponent(id));
+        showGrade(result, true);
+      } catch (error) {
+        showProblem('Submission', error);
+      }
+    }
+
+    function setBusy(text) {
+      busyEl.textContent = text;
+      ['run', 'submit', 'reset'].forEach(function (id) {
+        document.getElementById(id).disabled = !!text;
+      });
+    }
+
+    function showProblem(title, error) {
+      titleEl.textContent = title;
+      resultsEl.innerHTML = '<div class="alert bad" role="alert"></div>';
+      showError(resultsEl.firstChild, error);
+    }
+
+    async function run() {
+      if (!codeEl.value.trim()) {
+        showProblem('Run', new Error('Write some code first.'));
+        return;
+      }
+      setBusy('Running...');
+      try {
+        var response = await api('/ide/execute', {
+          method: 'POST',
+          body: { language: 'java', sourceCode: codeEl.value, inputs: [stdinEl.value] }
+        });
+        showRun(response);
+      } catch (error) {
+        showProblem('Run', error);
+      } finally {
+        setBusy('');
+      }
+    }
+
+    function showRun(response) {
+      titleEl.textContent = 'Run output';
+      if (!response.compiled) {
+        resultsEl.innerHTML = '<div class="verdict bad">Your code did not compile</div>' +
+          '<pre class="out bad">' + esc(response.compileOutput) + '</pre>';
+        return;
+      }
+      var run = response.runs[0];
+      var verdicts = {
+        OK: ['good', 'Ran successfully'],
+        RUNTIME_ERROR: ['bad', 'Runtime error'],
+        TIME_LIMIT_EXCEEDED: ['warn', 'Time limit exceeded'],
+        OUTPUT_LIMIT_EXCEEDED: ['warn', 'Too much output']
+      };
+      var verdict = verdicts[run.status] || ['warn', run.status];
+      var html = '<div class="verdict ' + verdict[0] + '"><span>' + esc(verdict[1]) + '</span><span class="small">' +
+        run.timeMs + ' ms</span></div>';
+      html += '<div class="label muted small">Output</div><pre class="out">' +
+        (run.stdout ? esc(run.stdout) : '<span class="muted">(nothing was printed)</span>') + '</pre>';
+      if (run.stderr) {
+        html += '<div class="label muted small">Errors (stderr)</div><pre class="out bad">' + esc(run.stderr) + '</pre>';
+      }
+      if (run.message) {
+        html += '<p class="small">' + esc(run.message) + '</p>';
+      }
+      html += '<p class="muted small">Run does not grade or save anything. Press Submit to be graded.</p>';
+      resultsEl.innerHTML = html;
+    }
+
+    async function submit() {
+      var studentId = getStudentId();
+      if (!studentId) {
+        showProblem('Submit', new Error('Enter your student ID at the top of the page first, then press Submit again.'));
+        var input = document.getElementById('student-input');
+        if (input) {
+          input.focus();
+        }
+        return;
+      }
+      if (!codeEl.value.trim()) {
+        showProblem('Submit', new Error('Write some code first.'));
+        return;
+      }
+      setBusy('Grading... (every test is run)');
+      try {
+        var result = await api('/submissions', {
+          method: 'POST',
+          body: { studentId: studentId, lessonId: lessonId, sourceCode: codeEl.value }
+        });
+        showGrade(result, false);
+        loadHistory();
+      } catch (error) {
+        showProblem('Submit', error);
+      } finally {
+        setBusy('');
+      }
+    }
+
+    function showGrade(result, fromHistory) {
+      titleEl.textContent = fromHistory
+        ? 'Submission from ' + formatTime(result.submittedAt)
+        : 'Grading result';
+      var verdictClass = result.verdict === 'PASSED' ? 'good' : (result.verdict === 'COMPILE_ERROR' ? 'bad' : 'warn');
+      var verdictText = result.verdict === 'PASSED' ? 'All ' + result.totalChecks + ' checks passed'
+        : result.verdict === 'COMPILE_ERROR' ? 'Your code did not compile'
+        : result.passedChecks + ' of ' + result.totalChecks + ' checks passed';
+      var html = '<div class="verdict ' + verdictClass + '"><span>' + esc(verdictText) + '</span><span>Score: ' +
+        result.score + '%</span></div>';
+      if (result.compileOutput) {
+        html += '<pre class="out bad">' + esc(result.compileOutput) + '</pre>';
+      }
+      html += result.checks.map(renderCheck).join('');
+      if (fromHistory) {
+        html += '<p style="margin-top: 12px"><button type="button" class="btn small" id="load-code">Load this code into the editor</button></p>';
+      } else if (result.verdict === 'PASSED') {
+        html += '<p class="small" style="margin-top: 12px">Well done! <a href="index.html">Pick the next lesson</a>.</p>';
+      }
+      resultsEl.innerHTML = html;
+      if (fromHistory) {
+        document.getElementById('load-code').addEventListener('click', function () {
+          codeEl.value = result.sourceCode;
+          saveDraft(lessonId, codeEl.value);
+          codeEl.focus();
+        });
+      }
+    }
+
+    function renderCheck(check) {
+      var html = '<div class="check ' + (check.passed ? 'pass' : 'fail') + '"><div class="check-head">' +
+        '<span class="mark" aria-hidden="true">' + (check.passed ? '&#10003;' : '&#10007;') + '</span>' +
+        '<span><strong>' + esc(check.label) + '</strong>' +
+        '<span class="sr-only">' + (check.passed ? ' passed' : ' failed') + '</span>' +
+        (check.message ? ' <span class="muted">' + esc(check.message) + '</span>' : '') +
+        (check.hidden ? ' <span class="muted small">(details are hidden)</span>' : '') + '</span></div>';
+      if (!check.passed && !check.hidden && check.kind === 'TEST' && check.expected !== null) {
+        html += '<div class="check-details">' +
+          detail('Input', check.input || '(no input)') +
+          detail('Expected', check.expected) +
+          detail('Your output', check.actual === null ? '(not run)' : (check.actual || '(nothing)')) + '</div>';
+      }
+      return html + '</div>';
+    }
+
+    function detail(label, text) {
+      return '<div><div class="label">' + label + '</div><pre class="out small">' + esc(text) + '</pre></div>';
+    }
+
+    codeEl.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        leaveEditorOnTab = true;
+        return;
+      }
+      if (event.key === 'Tab' && !event.shiftKey && !leaveEditorOnTab) {
+        event.preventDefault();
+        var start = codeEl.selectionStart;
+        var end = codeEl.selectionEnd;
+        codeEl.value = codeEl.value.slice(0, start) + '    ' + codeEl.value.slice(end);
+        codeEl.selectionStart = codeEl.selectionEnd = start + 4;
+        saveDraft(lessonId, codeEl.value);
+        return;
+      }
+      leaveEditorOnTab = false;
+    });
+    codeEl.addEventListener('input', debounce(function () {
+      saveDraft(lessonId, codeEl.value);
+    }, 300));
+
+    document.getElementById('run').addEventListener('click', run);
+    document.getElementById('submit').addEventListener('click', submit);
+    document.getElementById('reset').addEventListener('click', function () {
+      if (lesson && confirm('Replace your code with the starter code?')) {
+        codeEl.value = lesson.starterCode;
+        saveDraft(lessonId, codeEl.value);
+      }
+    });
+
+    loadLesson();
+  })();
+</script>
+</body>
+</html>

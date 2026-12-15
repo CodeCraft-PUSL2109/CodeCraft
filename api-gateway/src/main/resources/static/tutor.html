@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutor: CodeCraft</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>Tutor</h1>
+      <p class="muted">Create and edit lessons, and see how the class is doing.</p>
+    </div>
+    <button type="button" class="btn small" id="lock" hidden>Lock</button>
+  </div>
+
+  <div class="card" id="unlock-card" hidden>
+    <h2>Enter the tutor key</h2>
+    <p class="muted small">Release 1 has no tutor accounts yet. The key is the TUTOR_KEY value from the .env file
+      (tutor123 if you did not change it). It is forgotten when you close this tab.</p>
+    <form id="unlock-form" class="row" novalidate>
+      <div>
+        <label for="key">Tutor key</label>
+        <input type="password" id="key" autocomplete="current-password">
+      </div>
+      <div style="flex: 0 0 auto"><button type="submit" class="btn primary">Unlock</button></div>
+    </form>
+    <div id="unlock-error" class="alert bad" role="alert" hidden></div>
+  </div>
+
+  <div id="tools" hidden>
+    <div class="card">
+      <div class="page-head" style="margin-bottom: 8px"><h2 style="margin: 0">Lessons</h2></div>
+      <div id="list-error" class="alert bad" role="alert" hidden></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th class="num">ID</th><th>Title</th><th>Topic</th><th>Difficulty</th><th>Actions</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="form-card">
+      <h2 id="form-title">New lesson</h2>
+      <div id="form-error" class="alert bad" role="alert" hidden></div>
+      <div id="form-notice" class="alert good" role="status" hidden></div>
+      <form id="lesson-form" novalidate>
+        <div class="row">
+          <div class="field"><label for="f-title">Title</label><input type="text" id="f-title" maxlength="120"></div>
+          <div class="field"><label for="f-topic">Topic</label><input type="text" id="f-topic" maxlength="40" placeholder="e.g. Loops"></div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="f-difficulty">Difficulty</label>
+            <select id="f-difficulty">
+              <option value="BEGINNER">Beginner</option>
+              <option value="INTERMEDIATE">Intermediate</option>
+              <option value="ADVANCED">Advanced</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-match">Output must match</label>
+            <select id="f-match">
+              <option value="EXACT">Exactly</option>
+              <option value="IGNORE_CASE">Ignoring capital letters</option>
+              <option value="IGNORE_WHITESPACE">Ignoring spaces and line breaks</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-theory">Theory and task</label>
+          <textarea id="f-theory" rows="8"></textarea>
+          <p class="hint">Blank lines start a new paragraph. Put code between lines of three backticks (```), and short code in `single backticks`.</p>
+        </div>
+        <div class="field">
+          <label for="f-starter">Starter code</label>
+          <textarea id="f-starter" class="code" style="min-height: 200px" spellcheck="false"></textarea>
+          <p class="hint">What students start with. It must contain class Main.</p>
+        </div>
+
+        <h3>Test cases</h3>
+        <p class="hint">The program is run with each input; its output must match the expected output. Hidden tests are only used
+          for Submit and students never see them. At least one test must be visible.</p>
+        <div id="tests"></div>
+        <button type="button" class="btn small" id="add-test">+ Add test case</button>
+
+        <h3>Structure rules (optional)</h3>
+        <p class="hint">A Java regular expression checked against the code (comments and strings are ignored). For example
+          <code>\b(for|while)\s*\(</code> means "uses a loop".</p>
+        <div id="rules"></div>
+        <button type="button" class="btn small" id="add-rule">+ Add rule</button>
+
+        <div class="btn-row" style="margin-top: 20px">
+          <button type="submit" class="btn primary" id="save">Create lesson</button>
+          <button type="button" class="btn ghost" id="cancel" hidden>Cancel editing</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="page-head" style="margin-bottom: 8px">
+        <h2 style="margin: 0">Class progress</h2>
+        <button type="button" class="btn small" id="refresh-stats">Refresh</button>
+      </div>
+      <div id="stats"><p class="muted small">Loading...</p></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+  (function () {
+    'use strict';
+    renderNav('tutor.html');
+
+    var editingId = null;
+    var listError = document.getElementById('list-error');
+    var formError = document.getElementById('form-error');
+    var formNotice = document.getElementById('form-notice');
+
+    var STARTER = 'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n' +
+      '        Scanner in = new Scanner(System.in);\n        // your code here\n\n    }\n}\n';
+
+    function showLocked() {
+      document.getElementById('unlock-card').hidden = false;
+      document.getElementById('tools').hidden = true;
+      document.getElementById('lock').hidden = true;
+    }
+
+    function showUnlocked() {
+      document.getElementById('unlock-card').hidden = true;
+      document.getElementById('tools').hidden = false;
+      document.getElementById('lock').hidden = false;
+      resetForm();
+      loadLessons();
+      loadStats();
+    }
+
+    async function checkKey(key) {
+      await api('/lessons/tutor-check', { tutor: true, tutorKey: key });
+    }
+
+    document.getElementById('unlock-form').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var key = document.getElementById('key').value.trim();
+      var errorEl = document.getElementById('unlock-error');
+      try {
+        await checkKey(key);
+        setTutorKey(key);
+        hideEl(errorEl);
+        document.getElementById('key').value = '';
+        showUnlocked();
+      } catch (error) {
+        showError(errorEl, error);
+      }
+    });
+
+    document.getElementById('lock').addEventListener('click', function () {
+      setTutorKey(null);
+      showLocked();
+    });
+
+    async function loadLessons() {
+      try {
+        var lessons = await api('/lessons');
+        hideEl(listError);
+        var rows = document.getElementById('rows');
+        if (lessons.length === 0) {
+          rows.innerHTML = '<tr><td colspan="5" class="muted">No lessons yet. Create one below.</td></tr>';
+          return;
+        }
+        rows.innerHTML = lessons.map(function (lesson) {
+          return '<tr><td class="num">' + lesson.id + '</td><td>' + esc(lesson.title) + '</td><td>' + esc(lesson.topic) +
+            '</td><td>' + difficultyBadge(lesson.difficulty) + '</td><td><div class="btn-row">' +
+            '<button type="button" class="btn small" data-edit="' + lesson.id + '">Edit</button>' +
+            '<button type="button" class="btn small danger" data-delete="' + lesson.id + '" data-title="' + esc(lesson.title) +
+            '">Delete</button></div></td></tr>';
+        }).join('');
+        rows.querySelectorAll('[data-edit]').forEach(function (button) {
+          button.addEventListener('click', function () { startEdit(button.getAttribute('data-edit')); });
+        });
+        rows.querySelectorAll('[data-delete]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            deleteLesson(button.getAttribute('data-delete'), button.getAttribute('data-title'));
+          });
+        });
+      } catch (error) {
+        showError(listError, error);
+      }
+    }
+
+    async function deleteLesson(id, title) {
+      if (!confirm('Delete "' + title + '" with all its tests and rules? Students\' old submissions are kept.')) {
+        return;
+      }
+      try {
+        await api('/lessons/' + id, { method: 'DELETE', tutor: true });
+        if (String(editingId) === String(id)) {
+          resetForm();
+        }
+        loadLessons();
+      } catch (error) {
+        handleTutorError(listError, error);
+      }
+    }
+
+    function addTestRow(test) {
+      test = test || { input: '', expectedOutput: '', hidden: false };
+      var row = document.createElement('div');
+      row.className = 'item-row test';
+      row.innerHTML =
+        '<div class="field"><label>Input<textarea class="t-input" spellcheck="false"></textarea></label></div>' +
+        '<div class="field"><label>Expected output<textarea class="t-expected" spellcheck="false"></textarea></label></div>' +
+        '<div class="check"><label><input type="checkbox" class="t-hidden"> Hidden</label></div>' +
+        '<button type="button" class="btn small danger t-remove">Remove</button>';
+      row.querySelector('.t-input').value = test.input || '';
+      row.querySelector('.t-expected').value = test.expectedOutput || '';
+      row.querySelector('.t-hidden').checked = !!test.hidden;
+      row.querySelector('.t-remove').addEventListener('click', function () { row.remove(); });
+      document.getElementById('tests').appendChild(row);
+    }
+
+    function addRuleRow(rule) {
+      rule = rule || { kind: 'REQUIRED', pattern: '', message: '' };
+      var row = document.createElement('div');
+      row.className = 'item-row rule';
+      row.innerHTML =
+        '<div class="field"><label>Kind<select class="r-kind"><option value="REQUIRED">Required</option>' +
+        '<option value="FORBIDDEN">Forbidden</option></select></label></div>' +
+        '<div class="field"><label>Pattern (regex)<input type="text" class="r-pattern" spellcheck="false"></label></div>' +
+        '<div class="field"><label>Message for students<input type="text" class="r-message"></label></div>' +
+        '<button type="button" class="btn small danger r-remove">Remove</button>';
+      row.querySelector('.r-kind').value = rule.kind;
+      row.querySelector('.r-pattern').value = rule.pattern || '';
+      row.querySelector('.r-message').value = rule.message || '';
+      row.querySelector('.r-remove').addEventListener('click', function () { row.remove(); });
+      document.getElementById('rules').appendChild(row);
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById('lesson-form').reset();
+      document.getElementById('f-starter').value = STARTER;
+      document.getElementById('tests').innerHTML = '';
+      document.getElementById('rules').innerHTML = '';
+      addTestRow({ input: '', expectedOutput: '', hidden: false });
+      addTestRow({ input: '', expectedOutput: '', hidden: true });
+      document.getElementById('form-title').textContent = 'New lesson';
+      document.getElementById('save').textContent = 'Create lesson';
+      document.getElementById('cancel').hidden = true;
+      hideEl(formError);
+    }
+
+    async function startEdit(id) {
+      try {
+        var lesson = await api('/lessons/' + id + '/full', { tutor: true });
+        editingId = lesson.id;
+        document.getElementById('f-title').value = lesson.title;
+        document.getElementById('f-topic').value = lesson.topic;
+        document.getElementById('f-difficulty').value = lesson.difficulty;
+        document.getElementById('f-match').value = lesson.outputMatch;
+        document.getElementById('f-theory').value = lesson.theory;
+        document.getElementById('f-starter').value = lesson.starterCode;
+        document.getElementById('tests').innerHTML = '';
+        lesson.testCases.forEach(addTestRow);
+        document.getElementById('rules').innerHTML = '';
+        lesson.structureRules.forEach(addRuleRow);
+        document.getElementById('form-title').textContent = 'Edit lesson ' + lesson.id;
+        document.getElementById('save').textContent = 'Save changes';
+        document.getElementById('cancel').hidden = false;
+        hideEl(formError);
+        hideEl(formNotice);
+        document.getElementById('form-card').scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('f-title').focus({ preventScroll: true });
+      } catch (error) {
+        handleTutorError(listError, error);
+      }
+    }
+
+    function readForm() {
+      return {
+        title: document.getElementById('f-title').value,
+        topic: document.getElementById('f-topic').value,
+        difficulty: document.getElementById('f-difficulty').value,
+        outputMatch: document.getElementById('f-match').value,
+        theory: document.getElementById('f-theory').value,
+        starterCode: document.getElementById('f-starter').value,
+        testCases: Array.prototype.map.call(document.querySelectorAll('#tests .item-row'), function (row) {
+          return {
+            input: row.querySelector('.t-input').value,
+            expectedOutput: row.querySelector('.t-expected').value,
+            hidden: row.querySelector('.t-hidden').checked
+          };
+        }),
+        structureRules: Array.prototype.map.call(document.querySelectorAll('#rules .item-row'), function (row) {
+          return {
+            kind: row.querySelector('.r-kind').value,
+            pattern: row.querySelector('.r-pattern').value,
+            message: row.querySelector('.r-message').value
+          };
+        })
+      };
+    }
+
+    document.getElementById('lesson-form').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      hideEl(formNotice);
+      var wasEditing = editingId !== null;
+      try {
+        if (wasEditing) {
+          await api('/lessons/' + editingId, { method: 'PUT', body: readForm(), tutor: true });
+        } else {
+          await api('/lessons', { method: 'POST', body: readForm(), tutor: true });
+        }
+        resetForm();
+        showNotice(formNotice, 'good', wasEditing ? 'Lesson updated.' : 'Lesson created.');
+        loadLessons();
+      } catch (error) {
+        handleTutorError(formError, error);
+      }
+    });
+
+    document.getElementById('add-test').addEventListener('click', function () { addTestRow(); });
+    document.getElementById('add-rule').addEventListener('click', function () { addRuleRow(); });
+    document.getElementById('cancel').addEventListener('click', function () {
+      resetForm();
+      hideEl(formNotice);
+    });
+
+    function handleTutorError(el, error) {
+      if (error.status === 401) {
+        setTutorKey(null);
+        showLocked();
+        showError(document.getElementById('unlock-error'), error);
+        return;
+      }
+      showError(el, error);
+    }
+
+    async function loadStats() {
+      var host = document.getElementById('stats');
+      try {
+        var stats = await api('/submissions/stats');
+        if (stats.length === 0) {
+          host.innerHTML = '<p class="muted small">No submissions yet.</p>';
+          return;
+        }
+        host.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Lesson</th><th class="num">Attempts</th>' +
+          '<th class="num">Students</th><th class="num">Passed</th><th>Pass rate</th></tr></thead><tbody>' +
+          stats.map(function (row) {
+            return '<tr><td>' + esc(row.lessonTitle) + '</td><td class="num">' + row.attempts + '</td><td class="num">' +
+              row.students + '</td><td class="num">' + row.studentsPassed + '</td><td><div class="bar-cell">' +
+              '<div class="bar" role="img" aria-label="' + row.passRate + '% passed"><span style="width: ' + row.passRate +
+              '%"></span></div><span class="pct">' + row.passRate + '%</span></div></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      } catch (error) {
+        host.innerHTML = '<div class="alert bad" role="alert">Class progress is not available right now: ' +
+          esc(error.message) + '</div>';
+      }
+    }
+
+    document.getElementById('refresh-stats').addEventListener('click', loadStats);
+
+    var savedKey = getTutorKey();
+    if (!savedKey) {
+      showLocked();
+    } else {
+      checkKey(savedKey).then(showUnlocked, function () {
+        setTutorKey(null);
+        showLocked();
+      });
+    }
+  })();
+</script>
+</body>
+</html>
